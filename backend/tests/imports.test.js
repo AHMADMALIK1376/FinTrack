@@ -93,6 +93,25 @@ describe('SMS import', () => {
     assert.ok(items.some((m) => m.provider === 'Easypaisa' && m.direction === 'in'));
   });
 
+  test('IM-01 transfers with other ways of writing the amount are read', async () => {
+    const cases = [
+      ['8558', 'PKR.2,000 transferred to ALI RAZA. TID 0123456789', 2000, 'out'],
+      ['UBL', 'Funds transfer of PKR1000/- to A/C xxxx1234 successful. Ref 99887766', 1000, 'out'],
+      ['Meezan', 'You have sent 1,500.00 PKR to SARA via Raast. Ref No 11223344', 1500, 'out'],
+      ['Easypaisa', 'Rs\u00a0750 sent to Bilal. Trx ID 55667788990', 750, 'out'],
+      ['HBL', 'Funds transfer of Rs 3,000 from KAMRAN received in your account. Ref 44556677', 3000, 'in'],
+    ];
+    for (const [from, text, amount, direction] of cases) {
+      const res = await call('POST', `/api/sms/${key}`, { body: { from, text } });
+      ok(res, 200);
+      assert.strictEqual(res.body.saved, true, text);
+      const m = (await inbox(amna, 'all')).items.find((x) => x.import_id === res.body.import_id);
+      assert.strictEqual(Number(m.amount), amount, text);
+      assert.strictEqual(m.direction, direction, text);
+      ok(await call('DELETE', `/api/imports/${m.import_id}`, { token: amna.token }), 204);   // leave the inbox as the next tests expect
+    }
+  });
+
   test('IM-07 codes, adverts and personal messages are never stored', async () => {
     for (const text of ['Your OTP for transaction of Rs 5,000 is 123456. Do not share.', 'Get 10GB for just Rs 500! Dial *6464#', 'Beta khana kha liya?']) {
       const res = await call('POST', `/api/sms/${key}`, { body: { from: 'X', text } });

@@ -58,7 +58,8 @@ const SMS_MONTHS = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 
  */
 function sms_parse(string $sender, string $text, string $receivedOn): array|string
 {
-    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    // some banks put non-breaking spaces between "Rs" and the number
+    $text = trim(preg_replace('/[\s\x{00A0}\x{2007}\x{202F}]+/u', ' ', $text) ?? '');
     if ($text === '') {
         return 'The message is empty.';
     }
@@ -67,8 +68,9 @@ function sms_parse(string $sender, string $text, string $receivedOn): array|stri
         return 'Codes and OTPs are never saved.';
     }
 
-    // amounts: "Rs 1,500.00", "Rs.500", "PKR 2,450", with what comes just before each
-    preg_match_all('/(?:\bRs\.?|\bPKR|\bRupees)\s*:?\s*([\d,]+(?:\.\d{1,2})?)/i', $text, $found, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
+    // amounts: "Rs 1,500.00", "Rs.500", "PKR.2,450", "PKR1000/-", "Rs:500", "1,500.00 PKR", with what comes just before each
+    preg_match_all('/(?|(?:\bRs|\bPKR|\bRupees?)[\s.:\/=-]*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/-)?\s*(?:Rs|PKR|Rupees?)\b)/i',
+        $text, $found, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
     $amount = null;
     $balance = null;
     foreach ($found as $match) {
@@ -87,8 +89,8 @@ function sms_parse(string $sender, string $text, string $receivedOn): array|stri
     }
 
     // money in or out: whichever kind of word comes first
-    $in = '/you have received|\breceived\b|credited|deposited|\bcredit\b(?!\s*card)|cash\s*back|refund(ed)?|to your (a\/c|account|wallet)/i';
-    $out = '/\bsent\b|debited|\bpaid\b|payment|purchase|\bspent\b|\bused\b|transferred|withdrawn|withdrawal|\bbill\b|charged|deducted/i';
+    $in = '/you have received|\breceived\b|credited|deposited|\bcredit\b(?!\s*card)|cash\s*back|refund(ed)?|to your (a\/c|account|wallet)|transfer\b[^.]{0,40}?\bfrom\b/i';
+    $out = '/\bsent\b|debited|\bpaid\b|payment|purchase|\bspent\b|\bused\b|transferred|withdrawn|withdrawal|\bbill\b|charged|deducted|transfer\b[^.]{0,40}?\bto\b(?!\s+your)/i';
     $inAt = preg_match($in, $text, $m1, PREG_OFFSET_CAPTURE) ? $m1[0][1] : PHP_INT_MAX;
     $outAt = preg_match($out, $text, $m2, PREG_OFFSET_CAPTURE) ? $m2[0][1] : PHP_INT_MAX;
     if ($inAt === PHP_INT_MAX && $outAt === PHP_INT_MAX) {
