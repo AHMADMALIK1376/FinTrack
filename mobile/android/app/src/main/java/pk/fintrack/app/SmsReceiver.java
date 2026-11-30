@@ -32,8 +32,14 @@ public class SmsReceiver extends BroadcastReceiver {
                 body.append(part.getDisplayMessageBody());
             }
         }
-        if (SmsFilter.shouldForward(sender, body.toString())) {
-            SmsUploadWorker.enqueue(context, sender, body.toString(), receivedAt);
+        String text = body.toString();
+        String skip = SmsFilter.skipReason(sender, text);
+        if (skip == null) {
+            SmsSettings.seen(context, sender, "Sending to FinTrack…");
+            SmsUploadWorker.enqueue(context, sender, text, receivedAt);
+        } else if (!skip.startsWith("From a personal")) {
+            // a personal message isn't even recorded; for others, the app shows why it stayed here
+            SmsSettings.seen(context, sender, "Not sent: " + skip);
         }
     }
 }

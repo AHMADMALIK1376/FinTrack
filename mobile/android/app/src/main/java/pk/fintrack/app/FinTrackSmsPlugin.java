@@ -15,6 +15,7 @@ import com.getcapacitor.annotation.PermissionCallback;
  *   status()          is automatic SMS on, is the permission given, when was the last SMS sent
  *   enable({ url })   ask Android for the SMS permission (once), then send bank SMS to url
  *   disable()         stop, and forget the address
+ *   openSettings()    open Android's settings page for FinTrack (Autostart, battery)
  */
 @CapacitorPlugin(
     name = "FinTrackSms",
@@ -30,7 +31,22 @@ public class FinTrackSmsPlugin extends Plugin {
         long last = SmsSettings.lastSentAt(getContext());
         result.put("lastSentAt", last == 0 ? null : last);
         result.put("lastError", SmsSettings.lastError(getContext()));
+        long seen = SmsSettings.lastSeenAt(getContext());
+        result.put("lastSeenAt", seen == 0 ? null : seen);
+        result.put("lastSeenFrom", SmsSettings.lastSeenFrom(getContext()));
+        result.put("lastSeenResult", SmsSettings.lastSeenResult(getContext()));
+        result.put("canOpenSettings", true);
         call.resolve(result);
+    }
+
+    /** Opens Android's page for FinTrack, where Autostart and battery limits are switched off on many phones. */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", getContext().getPackageName(), null));
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        call.resolve();
     }
 
     @PluginMethod
