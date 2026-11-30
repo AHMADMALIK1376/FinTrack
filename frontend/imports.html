@@ -143,7 +143,16 @@
     $('setup').innerHTML = on
       ? `<div class="ft-iconbox">${icon('phone', 17)}<span><b>Automatic SMS is on.</b> New JazzCash, Easypaisa and bank SMS on this phone come to your inbox by themselves${st.lastSentAt ? `; the last one came ${when(st.lastSentAt)}` : ''}. Personal messages and codes never leave the phone.</span></div>
          ${st.lastError ? `<p class="small text-danger m-0" role="alert">${esc(st.lastError)}</p>` : ''}
-         <button class="ft-btn light" style="min-height:38px;font-size:13px" data-key="phone-off">Turn off automatic SMS</button>`
+         <div class="ft-lastsms" style="font-size:13px;line-height:1.5;color:#334155;background:#F5F7FA;border-radius:12px;padding:10px 12px">
+           ${st.lastSeenAt
+             ? `<b>Last bank SMS:</b> ${esc(st.lastSeenFrom || 'unknown sender')}, ${when(st.lastSeenAt)}<br><span class="ft-muted">${esc(st.lastSeenResult || '')}</span>`
+             : '<b>No bank SMS seen yet.</b> <span class="ft-muted">Send yourself a small transfer to test it.</span>'}
+         </div>
+         <p class="ft-muted m-0" style="font-size:12px;line-height:1.5">Not catching SMS? On Xiaomi, Oppo, Vivo, Realme, Infinix and Tecno phones, turn on <b>Autostart</b> and set <b>Battery</b> to <b>No restrictions</b> for FinTrack.</p>
+         <div class="d-flex flex-wrap gap-2">
+           ${st.canOpenSettings ? `<button class="ft-btn light" style="min-height:38px;font-size:13px" data-key="phone-settings">${icon('gear', 16)}Open phone settings</button>` : ''}
+           <button class="ft-btn light" style="min-height:38px;font-size:13px" data-key="phone-off">Turn off automatic SMS</button>
+         </div>`
       : `<p class="m-0" style="font-size:13px;line-height:1.55;color:#334155"><b>Let this phone send your bank SMS to FinTrack.</b> Android asks once for permission to receive SMS. FinTrack then forwards only messages from banks and wallets that contain an amount, never personal messages or codes, and you still check each one here before it's added.</p>
          <button class="ft-btn" data-key="phone-on">${icon('phone', 18)}Turn on automatic SMS</button>
          ${st.enabled && !key.active ? '<p class="ft-muted m-0" style="font-size:12px">Your SMS address was turned off on the website. Turn it on again here.</p>' : ''}`;
@@ -228,6 +237,9 @@
         await api('/sms/key', { method: 'DELETE' }).catch(() => {});
         toast(/permission/i.test(ex.message || '') ? 'FinTrack needs the SMS permission. You can allow it in Settings > Apps > FinTrack > Permissions.' : ex.message, 'danger');
       } finally { b.disabled = false; }
+    } else if (b.dataset.key === 'phone-settings') {
+      await phoneSms.openSettings();
+      return;
     } else if (b.dataset.key === 'phone-off') {
       if (!await confirmAction({ title: 'Turn off automatic SMS?', text: 'New SMS stop coming to FinTrack. Messages already here stay.', confirm: 'Turn off' })) return;
       await phoneSms.disable();

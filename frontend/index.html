@@ -12,6 +12,15 @@
 </head>
 <body>
 <div class="ft-auth">
+  <!-- phones: the dark top from the phone design (logo, Shan, one line); hidden on bigger screens -->
+  <header class="ft-auth-phone">
+    <div class="rings" aria-hidden="true"><span class="r1"></span><span class="r2"></span>
+      <svg viewBox="0 0 390 120" preserveAspectRatio="none"><path d="M0 95 C 60 80, 90 40, 150 52 S 250 96, 300 60 S 370 20, 390 28"/></svg></div>
+    <div class="brand" role="img" aria-label="FinTrack"><img src="assets/icon-on-dark.svg" alt=""><span class="ft-wordmark" aria-hidden="true">Fin<span>Track</span></span></div>
+    <img class="shan" src="assets/shan-wave.svg" alt="Shan the snow leopard, the FinTrack mascot, waving">
+    <p>Track, plan and grow your money</p>
+  </header>
+
   <!-- left: the animated money story (design "Login B") -->
   <section class="ft-auth-art" aria-label="What FinTrack does">
     <div class="glow1" aria-hidden="true"></div><div class="glow2" aria-hidden="true"></div>
@@ -39,7 +48,7 @@
 
       <div class="ft-seg d-flex" role="tablist" aria-label="Log in or create an account">
         <button type="button" role="tab" id="tabLogin" aria-selected="true">Log in</button>
-        <button type="button" role="tab" id="tabSignup" aria-selected="false">Create account</button>
+        <button type="button" role="tab" id="tabSignup" aria-selected="false">Sign up</button>
       </div>
 
       <div class="ft-field d-none" id="nameField">
@@ -57,10 +66,10 @@
         <p class="ft-muted d-none" id="pwHint" style="margin-top:2px">Use at least 6 characters. We store only a secure hash of it.</p>
       </div>
       <label class="ft-check" id="rememberRow"><input type="checkbox" id="remember" checked>Keep me logged in on this computer</label>
-      <p class="ft-muted d-none" id="starterNote" style="font-size:13px">We'll start you with a Cash account and common categories.</p>
 
       <div class="ft-error d-none" id="authError" role="alert"></div>
       <button class="ft-submit" id="submitBtn"><span id="submitText">Log in</span><span id="submitIcon"></span></button>
+      <p class="ft-auth-switch"><span id="switchText">New here?</span> <button type="button" id="switchBtn">Create an account</button></p>
       <div class="ft-note" id="demoNote"><span id="helpIcon"></span><span>Demo account: <b style="margin:0">demo@fintrack.pk</b> / <b style="margin:0">demo1234</b></span></div>
     </form>
   </div>
@@ -74,13 +83,15 @@
   // icons
   chips.innerHTML = [['swap', 'Track every rupee'], ['pie', 'Budget each month'], ['target', 'Grow your savings']]
     .map(([i, t]) => `<span>${icon(i, 16)}${t}</span>`).join('');
-  nameIcon.innerHTML = icon('help', 18); mailIcon.innerHTML = icon('mail', 18); lockIcon.innerHTML = icon('lock', 18);
+  nameIcon.innerHTML = icon('users', 18); mailIcon.innerHTML = icon('mail', 18); lockIcon.innerHTML = icon('lock', 18);
   showPw.innerHTML = icon('eye', 18); submitIcon.innerHTML = icon('arrowr', 18); helpIcon.innerHTML = icon('help', 18);
 
   // the form text for each tab
   const MODES = {
-    login: { title: 'Log in', sub: 'Welcome back to FinTrack.', button: 'Log in', path: '/auth/login' },
-    signup: { title: 'Create your account', sub: 'It takes less than a minute.', button: 'Create my account', path: '/auth/register' },
+    login: { title: 'Welcome back', sub: 'Log in to see your money.', button: 'Log in', path: '/auth/login',
+             ask: 'New here?', other: 'Create an account' },
+    signup: { title: 'Create your account', sub: 'It takes a minute. We start you with a Cash account and categories.', button: 'Create account', path: '/auth/register',
+              ask: 'Already have an account?', other: 'Log in' },
   };
   let mode = 'login';
 
@@ -89,10 +100,11 @@
     const m = MODES[mode];
     const signup = mode === 'signup';
     formTitle.textContent = m.title; formSub.textContent = m.sub; submitText.textContent = m.button;
+    switchText.textContent = m.ask; switchBtn.textContent = m.other;
+    document.body.classList.toggle('ft-signup', signup);
     tabLogin.setAttribute('aria-selected', !signup); tabSignup.setAttribute('aria-selected', signup);
     nameField.classList.toggle('d-none', !signup);
     pwHint.classList.toggle('d-none', !signup);
-    starterNote.classList.toggle('d-none', !signup);
     demoNote.classList.toggle('d-none', signup);
     full_name.required = signup;
     password.autocomplete = signup ? 'new-password' : 'current-password';
@@ -103,6 +115,7 @@
   }
   tabLogin.addEventListener('click', () => setMode('login'));
   tabSignup.addEventListener('click', () => setMode('signup'));
+  switchBtn.addEventListener('click', () => setMode(mode === 'signup' ? 'login' : 'signup'));
 
   showPw.addEventListener('click', () => {
     const show = password.type === 'password';

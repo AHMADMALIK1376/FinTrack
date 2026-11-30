@@ -417,6 +417,44 @@ select.ft-input { appearance: auto; padding-right: 8px; }
 .ft-submit { min-height: 52px; border-radius: 14px; border: 0; background: var(--ft-brand); color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 20px rgba(47, 111, 214, .28); width: 100%; }
 .ft-error { display: flex; gap: 10px; align-items: flex-start; background: #FEF2F2; color: var(--ft-red); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
 
+/* log in / sign up: the switch line under the button */
+.ft-auth-switch { margin: 0; text-align: center; font-size: 14px; color: #475569; }
+.ft-auth-switch button { border: 0; background: transparent; padding: 6px 2px; font: inherit; font-weight: 600; color: var(--ft-brand); }
+.ft-auth-phone { display: none; }
+
+/* Phones: the phone design (Phone · log in and sign up). A dark top with the logo, Shan and one line,
+   then a white sheet with rounded top corners: tabs, greeting, fields, and the button at the bottom. */
+@media (max-width: 767.98px) {
+  body:has(.ft-auth) { background: var(--ft-ink); }
+  .ft-auth { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 0 !important; min-height: 100vh; min-height: 100dvh; background: var(--ft-ink); }
+  .ft-auth-art, .ft-auth-form > .inner:first-child, #rememberRow, #demoNote { display: none !important; }
+  .ft-auth-phone { display: flex; flex: none; position: relative; overflow: hidden; height: calc(290px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 34px;
+    flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; transition: height .25s ease; padding-bottom: 72px; }
+  .ft-signup .ft-auth-phone { height: calc(240px + env(safe-area-inset-top)); }
+  .ft-auth-phone .rings { position: absolute; inset: 0; pointer-events: none; }
+  .ft-auth-phone .r1 { position: absolute; left: -60px; bottom: -40px; width: 260px; height: 260px; border-radius: 50%; border: 34px solid rgba(94, 177, 255, .10); }
+  .ft-auth-phone .r2 { position: absolute; right: -40px; top: calc(10px + env(safe-area-inset-top)); width: 180px; height: 180px; border-radius: 50%; border: 26px solid rgba(60, 203, 142, .12); }
+  .ft-auth-phone svg { position: absolute; left: 0; bottom: 30px; width: 100%; height: 48px; }
+  .ft-auth-phone svg path { fill: none; stroke: #3CCB8E; stroke-width: 3; opacity: .7; }
+  .ft-auth-phone .brand { position: relative; display: flex; align-items: center; gap: 10px; }
+  .ft-auth-phone .brand img { width: 44px; height: 44px; }
+  .ft-auth-phone .ft-wordmark { color: #fff; font-size: 26px; font-weight: 600; }
+  .ft-auth-phone .ft-wordmark span { color: #5EB1FF; }
+  .ft-auth-phone .shan { position: relative; width: 64px; height: auto; transition: width .25s ease; }
+  .ft-signup .ft-auth-phone .shan { width: 50px; }
+  .ft-auth-phone p { position: relative; margin: 0; font-size: 14px; color: #CBD5E1; }
+  .ft-auth-form { flex: 1 1 auto; margin: -30px 0 0 !important; width: 100%; max-width: none; position: relative; z-index: 1; border: 0; box-shadow: none; border-radius: 30px 30px 0 0 !important;
+    padding: 22px 20px calc(22px + env(safe-area-inset-bottom)) !important; gap: 0; justify-content: flex-start; align-items: stretch; }
+  .ft-auth-form > #authForm { flex: 1 1 auto; max-width: none; gap: 14px; }
+  #authForm .ft-seg { order: -1; display: flex; width: 100%; border-radius: 14px; }
+  #authForm .ft-seg button { font-size: 14px; padding: 10px 6px; min-height: 42px; border-radius: 11px; }
+  .ft-auth h2 { font-family: 'Inter', sans-serif; font-size: 22px; letter-spacing: -0.01em; margin-top: 4px; }
+  #formSub { font-size: 13px !important; margin-top: 4px !important; }
+  .ft-auth-form .ft-field label { font-size: 13px; }
+  .ft-auth-form .ft-submit { margin-top: auto; }
+  .ft-auth-switch { font-size: 13px; }
+}
+
 /* Laptop and desktop: the whole log-in / sign-up page fits in one window, no scrolling.
    The animation shrinks to the window height; the form side tightens on shorter screens. */
 .ft-shan-say { display: flex; align-items: flex-end; gap: 6px; flex: none; }

@@ -16,6 +16,22 @@ public class SmsFilterTest {
     }
 
     @Test
+    public void otherWaysOfWritingTheAmountAreSent() {
+        assertTrue(SmsFilter.shouldForward("8558", "PKR.2,000 transferred to ALI RAZA. TID 0123456789"));
+        assertTrue(SmsFilter.shouldForward("UBL", "Funds transfer of PKR1000/- to A/C xxxx1234 successful"));
+        assertTrue(SmsFilter.shouldForward("Meezan", "You have sent 1,500.00 PKR to SARA via Raast"));
+        assertTrue(SmsFilter.shouldForward("Easypaisa", "Rs\u00a0750 sent to Bilal"));
+        assertTrue(SmsFilter.shouldForward("BankAlfalah", "Amount Rs:12,000 debited from your account"));
+    }
+
+    @Test
+    public void theReasonIsGivenWhenAnSmsStaysOnThePhone() {
+        assertTrue(SmsFilter.skipReason("Zong", "Your package is active").startsWith("No amount"));
+        assertTrue(SmsFilter.skipReason("HBL", "OTP 1234 for Rs 500").contains("code"));
+        assertTrue(SmsFilter.skipReason("03001234567", "Rs 500 bhej do").startsWith("From a personal"));
+    }
+
+    @Test
     public void messagesFromPeopleStayOnThePhone() {
         assertFalse(SmsFilter.shouldForward("+923001234567", "Bhai Rs 500 bhej do"));
         assertFalse(SmsFilter.shouldForward("0300 1234567", "Rs 2000 de dena kal"));

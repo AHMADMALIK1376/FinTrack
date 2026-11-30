@@ -45,6 +45,22 @@ public class SmsUploadWorker extends Worker {
         WorkManager.getInstance(context).enqueue(request);
     }
 
+    /** FinTrack answers {"saved":true} or {"saved":false,"reason":"…"}: put that in words for the app. */
+    private static String serverAnswer(HttpURLConnection connection) {
+        try (java.io.InputStream in = connection.getInputStream()) {
+            byte[] buf = new byte[4096];
+            int n = in.read(buf);
+            JSONObject answer = new JSONObject(n > 0 ? new String(buf, 0, n, StandardCharsets.UTF_8) : "{}");
+            if (answer.optBoolean("saved", false)) {
+                return "Waiting in your inbox to be added.";
+            }
+            String reason = answer.optString("reason", "");
+            return reason.isEmpty() ? "Sent to FinTrack." : "FinTrack didn't keep it: " + reason;
+        } catch (IOException | JSONException e) {
+            return "Sent to FinTrack.";
+        }
+    }
+
     @NonNull
     @Override
     public Result doWork() {
@@ -77,6 +93,7 @@ public class SmsUploadWorker extends Worker {
             int status = connection.getResponseCode();
             if (status >= 200 && status < 300) {
                 SmsSettings.sent(context);
+                SmsSettings.result(context, serverAnswer(connection));
                 return Result.success();
             }
             if (status == 404) {
@@ -84,8 +101,10 @@ public class SmsUploadWorker extends Worker {
                 SmsSettings.error(context, "Your FinTrack SMS address changed. Turn automatic SMS off and on again.");
                 return Result.failure();
             }
+            SmsSettings.result(context, "Waiting to send (FinTrack is busy or waking up)…");
             return Result.retry();   // 429 or a server error: later
         } catch (IOException e) {
+            SmsSettings.result(context, "Waiting to send (no internet, or FinTrack is waking up)…");
             return Result.retry();   // no internet, timeout, server asleep
         } catch (JSONException e) {
             return Result.failure();
