@@ -121,6 +121,26 @@ describe('SMS import', () => {
     assert.strictEqual((await inbox(amna, 'all')).items.length, 3);
   });
 
+  test('IM-07 payment SMS with a safety warning is saved, real OTPs stay blocked', async () => {
+    const safe = await call('POST', `/api/sms/${key}`, {
+      body: { from: 'JazzCash', text: 'Rs 1,500 sent to Ali Raza. TID 12345678. Never share your PIN or OTP with anyone.' },
+    });
+    ok(safe, 200);
+    assert.strictEqual(safe.body.saved, true);
+    ok(await call('DELETE', `/api/imports/${safe.body.import_id}`, { token: amna.token }), 204);
+
+    for (const text of [
+      'Your OTP for transaction of Rs 5,000 is 123456. Do not share.',
+      'OTP 1234 for Rs 500, do not share this OTP',
+      'Rs 500 paid. Do not share OTP 123456 with anyone',
+    ]) {
+      const res = await call('POST', `/api/sms/${key}`, { body: { from: 'JazzCash', text } });
+      ok(res, 200);
+      assert.strictEqual(res.body.saved, false, text);
+    }
+    assert.strictEqual((await inbox(amna, 'all')).items.length, 3);
+  });
+
   test('IM-03 the same SMS twice is kept once; the same transaction ID is a duplicate', async () => {
     const text = 'You have received Rs 1,500.00 from ALI RAZA 03001234567 on 20-Nov-26 at 14:05. TID: 012345678901. New balance: Rs 3,200.50';
     const again = await call('POST', `/api/sms/${key}`, { body: { from: 'JazzCash', text } });
