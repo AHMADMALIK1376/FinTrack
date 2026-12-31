@@ -7,6 +7,7 @@ function reports_dashboard(array $user): void
 {
     $month = (query_param('month') ?? this_month()) . '-01';
     $uid = $user['id'];
+    post_due_for((int) $uid);
     $balance = query_one('SELECT COALESCE(SUM(balance), 0) AS total FROM accounts WHERE user_id = ?', [$uid]);
     $summary = query_one('SELECT * FROM monthly_summary WHERE user_id = ? AND month = CAST(? AS date)', [$uid, $month])
         ?? ['total_income' => 0, 'total_expense' => 0, 'net_saving' => 0];

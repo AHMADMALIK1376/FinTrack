@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 function transactions_list(array $user): void
 {
+    post_due_for((int) $user['id']);
     $where = ['a.user_id = ?'];
     $params = [$user['id']];
     $filters = [
