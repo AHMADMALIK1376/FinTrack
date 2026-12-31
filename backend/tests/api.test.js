@@ -433,6 +433,36 @@ describe('paging and recurring transactions (TXN-05, TXN-07)', () => {
     assert.ok(await count() >= 4, 'deleting the rule keeps its transactions');
   });
 
+  test('TXN-07 due rules are posted on dashboard and transactions load without logging in again', async () => {
+    const u = await newUser('stay-logged-in');
+    const tomorrow = daysAgo(-1);
+    const makeRule = async (description) => (await call('POST', '/api/recurring', { token: u.token, body: {
+      account_id: u.cash, category_id: u.cat('Rent'), amount: 1200, description, frequency: 'monthly', start_date: tomorrow } })).body;
+
+    // 1. dashboard load posts a due rule (no new login)
+    const dashRule = await makeRule('Stay-in Rent');
+    assert.strictEqual(dashRule.posted, 0);
+    await adminQuery("UPDATE recurring_transactions SET start_date = CURRENT_DATE - 1, next_run_date = CURRENT_DATE - 1 WHERE recurring_id = $1", [dashRule.rule.recurring_id]);
+    const dash = await call('GET', '/api/reports/dashboard', { token: u.token });
+    assert.strictEqual(dash.status, 200);
+    assert.strictEqual(Number(dash.body.total_balance), -1200, 'dashboard already reflects the posted transaction');
+
+    // 2. transactions list load posts a due rule (no dashboard call, no new login)
+    const listRule = await makeRule('Stay-in Internet');
+    assert.strictEqual(listRule.posted, 0);
+    await adminQuery("UPDATE recurring_transactions SET start_date = CURRENT_DATE - 1, next_run_date = CURRENT_DATE - 1 WHERE recurring_id = $1", [listRule.rule.recurring_id]);
+    const firstList = await call('GET', '/api/transactions', { token: u.token });
+    assert.strictEqual(firstList.status, 200);
+    assert.strictEqual(firstList.body.filter((t) => t.description === 'Stay-in Rent').length, 1);
+    assert.strictEqual(firstList.body.filter((t) => t.description === 'Stay-in Internet').length, 1);
+
+    // 3. reloading both never posts a duplicate
+    await call('GET', '/api/reports/dashboard', { token: u.token });
+    const secondList = await call('GET', '/api/transactions', { token: u.token });
+    assert.strictEqual(secondList.body.filter((t) => t.description === 'Stay-in Rent').length, 1);
+    assert.strictEqual(secondList.body.filter((t) => t.description === 'Stay-in Internet').length, 1);
+  });
+
   test('TXN-07 rules are checked and private', async () => {
     const u = await newUser('rules-check');
     const other = await newUser('rules-other');
