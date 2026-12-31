@@ -91,6 +91,51 @@ describe('sign-up and log-in', () => {
       assert.strictEqual((await call('GET', path, { token: 'not-a-real-token' })).status, 401, `${path} with a bad token`);
     }
   });
+
+  test('AUTH-04 website login uses an HttpOnly PHP session cookie, remember me, and logout destroys it', async () => {
+    const u = await newUser('Session User');
+    const cookieFrom = (res) => {
+      const all = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
+      return all.find((c) => c.startsWith('PHPSESSID=')) || '';
+    };
+    const pairOf = (setCookie) => setCookie.split(';')[0];
+
+    // 1. login with remember: false -> session cookie (no Max-Age), HttpOnly, SameSite=Lax
+    const shortLogin = await fetch(baseUrl + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: u.email, password: 'secret123', remember: false }),
+    });
+    assert.strictEqual(shortLogin.status, 200);
+    const shortCookie = cookieFrom(shortLogin);
+    assert.match(shortCookie, /PHPSESSID=/);
+    assert.match(shortCookie, /HttpOnly/i);
+    assert.match(shortCookie, /SameSite=Lax/i);
+    assert.doesNotMatch(shortCookie, /Max-Age=/i, 'unchecked remember me should be a browser-session cookie');
+
+    // 2. authenticated request works using ONLY the session cookie (no Bearer token)
+    const accountsRes = await fetch(baseUrl + '/api/accounts', { headers: { Cookie: pairOf(shortCookie) } });
+    assert.strictEqual(accountsRes.status, 200);
+    assert.deepStrictEqual((await accountsRes.json()).map((a) => a.account_name), ['Cash']);
+
+    // 3. logout destroys the session and the old cookie stops working
+    const logoutRes = await fetch(baseUrl + '/api/auth/logout', { method: 'POST', headers: { Cookie: pairOf(shortCookie) } });
+    assert.strictEqual(logoutRes.status, 204);
+    const afterLogout = await fetch(baseUrl + '/api/accounts', { headers: { Cookie: pairOf(shortCookie) } });
+    assert.strictEqual(afterLogout.status, 401);
+
+    // 4. login with remember: true -> 7-day Max-Age cookie
+    const longLogin = await fetch(baseUrl + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: u.email, password: 'secret123', remember: true }),
+    });
+    assert.strictEqual(longLogin.status, 200);
+    const longCookie = cookieFrom(longLogin);
+    assert.match(longCookie, /Max-Age=604800/i, 'remember me should last 7 days');
+
+    // 5. Bearer token still works without any cookie (Android app path)
+    const bearerOnly = await fetch(baseUrl + '/api/accounts', { headers: { Authorization: `Bearer ${u.token}` } });
+    assert.strictEqual(bearerOnly.status, 200);
+  });
 });
 
 describe('accounts, transactions and transfers', () => {

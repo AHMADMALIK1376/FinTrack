@@ -6,20 +6,29 @@ const API = API_BASE + '/api';
 /** The public address of FinTrack, for links people open elsewhere (WhatsApp, the SMS forwarder). */
 const siteOrigin = () => API_BASE || location.origin;
 
-/** Login state. "Keep me logged in" stores the token in localStorage; otherwise only for this browser tab. */
+/** Login state. The website uses a PHP session cookie (saving only ft_user here); the Android app also keeps ft_token. */
+const USE_TOKEN = Boolean(API_BASE);
 const auth = {
-  store() { return localStorage.getItem('ft_token') ? localStorage : sessionStorage; },
-  get token() { return localStorage.getItem('ft_token') || sessionStorage.getItem('ft_token'); },
+  store() { return localStorage.getItem('ft_user') || localStorage.getItem('ft_token') ? localStorage : sessionStorage; },
+  get token() { return USE_TOKEN ? (localStorage.getItem('ft_token') || sessionStorage.getItem('ft_token')) : null; },
   get user() { try { return JSON.parse(this.store().getItem('ft_user')); } catch { return null; } },
+  get isLoggedIn() { return USE_TOKEN ? Boolean(this.token) : Boolean(this.user); },
   save(data, remember = true) {
+    this.clear();
     const s = remember ? localStorage : sessionStorage;
-    s.setItem('ft_token', data.token);
+    if (USE_TOKEN) s.setItem('ft_token', data.token);
     s.setItem('ft_user', JSON.stringify(data.user));
   },
   clear() { [localStorage, sessionStorage].forEach((s) => { s.removeItem('ft_token'); s.removeItem('ft_user'); }); },
-  logout() { this.clear(); location.href = 'index.html'; },
+  async logout() {
+    if (!USE_TOKEN && navigator.onLine !== false) {
+      try { await fetch(API + '/auth/logout', { method: 'POST' }); } catch { /* still clear locally */ }
+    }
+    this.clear();
+    location.href = 'index.html';
+  },
   requireLogin() {
-    if (this.token) return;
+    if (this.isLoggedIn) return;
     const here = location.pathname.split('/').pop() + location.search;   // e.g. committees.html?join=FAM-7K2Q
     location.replace(here && !here.startsWith('dashboard.html') ? 'index.html?next=' + encodeURIComponent(here) : 'index.html');
   },
@@ -105,7 +114,7 @@ async function api(path, { method = 'GET', body, timeout = 75000 } = {}) {
     clearTimeout(timer);
     netState.end();
   }
-  if (res.status === 401 && (auth.token || sessionEnded)) { sessionExpired(); return new Promise(() => {}); }   // one dialog, no extra error messages
+  if (res.status === 401 && (auth.isLoggedIn || sessionEnded)) { sessionExpired(); return new Promise(() => {}); }   // one dialog, no extra error messages
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');

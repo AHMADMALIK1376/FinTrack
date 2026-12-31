@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/env.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/http.php';
 foreach (glob(__DIR__ . '/routes/*.php') as $file) {
     require_once $file;
@@ -24,6 +25,7 @@ function routes(): array
         ['GET', '/api/health', 'health', false],
         ['POST', '/api/auth/register', 'auth_register', false],
         ['POST', '/api/auth/login', 'auth_login', false],
+        ['POST', '/api/auth/logout', 'auth_logout', false],
         ['GET', '/api/accounts', 'accounts_list', true],
         ['POST', '/api/accounts', 'accounts_create', true],
         ['POST', '/api/accounts/transfer', 'accounts_transfer', true],
@@ -108,17 +110,21 @@ function handle_request(string $method, string $path): void
     }
 }
 
-/** The logged-in user from the Authorization header ({id, name, email}), or a 401. */
+/** The logged-in user from the Bearer token or PHP session ({id, name, email}), or a 401. */
 function current_user(): array
 {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     $token = str_starts_with($header, 'Bearer ') ? substr($header, 7) : '';
-    if ($token === '') {
-        throw new ApiError(401, 'Please log in first.');
+    if ($token !== '') {
+        $user = jwt_verify($token);
+        if ($user === null) {
+            throw new ApiError(401, 'Your session has expired. Please log in again.');
+        }
+        return $user;
     }
-    $user = jwt_verify($token);
+    $user = session_user();
     if ($user === null) {
-        throw new ApiError(401, 'Your session has expired. Please log in again.');
+        throw new ApiError(401, 'Please log in first.');
     }
     return $user;
 }
