@@ -46,6 +46,18 @@ public class SmsFilterTest {
     }
 
     @Test
+    public void safetyWarningsDoNotBlockPaymentsButRealCodesStayOnThePhone() {
+        assertTrue(SmsFilter.shouldForward("JazzCash",
+            "Rs 1,500 sent to Ali Raza. TID 12345678. Never share your PIN or OTP with anyone."));
+        assertFalse(SmsFilter.shouldForward("JazzCash",
+            "Your OTP for transaction of Rs 5,000 is 123456. Do not share."));
+        assertFalse(SmsFilter.shouldForward("JazzCash",
+            "OTP 1234 for Rs 500, do not share this OTP"));
+        assertFalse(SmsFilter.shouldForward("JazzCash",
+            "Rs 500 paid. Do not share OTP 123456 with anyone"));
+    }
+
+    @Test
     public void messagesWithoutAnAmountStayOnThePhone() {
         assertFalse(SmsFilter.shouldForward("Zong", "Dear customer your balance is low"));
         assertFalse(SmsFilter.shouldForward("JazzCash", ""));

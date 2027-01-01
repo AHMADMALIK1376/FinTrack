@@ -63,8 +63,10 @@ function sms_parse(string $sender, string $text, string $receivedOn): array|stri
     if ($text === '') {
         return 'The message is empty.';
     }
+    // ignore safety warnings like "Never share your PIN or OTP" unless 4+ digits follow in the same sentence
+    $check = preg_replace('/\b(?:never|do\s+not|don\'t)\s+(?:share|disclose|tell|give)\b(?![^.!?\r\n]*\d{4,})[^.!?\r\n]*/i', '', $text) ?? $text;
     // never keep codes: if a message carries an OTP or PIN, it is dropped whatever else it says
-    if (preg_match('/\b(OTP|one[- ]time|verification code|pass ?code|\bPIN\b)/i', $text)) {
+    if (preg_match('/\b(OTP|one[- ]time|verification code|pass ?code|\bPIN\b)/i', $check)) {
         return 'Codes and OTPs are never saved.';
     }
 

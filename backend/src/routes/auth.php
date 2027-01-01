@@ -34,6 +34,8 @@ function auth_register(): void
         }
         throw $error;
     }
+    $remember = (bool) ($body['remember'] ?? true);
+    session_set_user($user, $remember);
     json_response(['token' => jwt_sign($user), 'user' => $user], 201);
 }
 
@@ -60,7 +62,16 @@ function auth_login(): void
     }
     // TXN-07: post this user's recurring transactions that came due since the last visit
     post_due_for((int) $user['user_id']);
+    $remember = (bool) ($body['remember'] ?? false);
+    session_set_user($user, $remember);
     json_response(['token' => jwt_sign($user), 'user' => [
         'user_id' => $user['user_id'], 'full_name' => $user['full_name'], 'email' => $user['email'],
     ]]);
+}
+
+/** POST /api/auth/logout: destroys the PHP session and clears its cookie. */
+function auth_logout(): void
+{
+    session_destroy_user();
+    no_content();
 }

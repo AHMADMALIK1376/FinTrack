@@ -16,6 +16,9 @@ final class SmsFilter {
     private static final Pattern AMOUNT = Pattern.compile(
         "(?iU)\\b(rs|pkr|rupees?)[\\s.:/=-]*\\d|\\d[\\d,]*(\\.\\d+)?\\s*(/-)?\\s*(rs|pkr|rupees?)\\b");
     private static final Pattern CODE = Pattern.compile("(?i)\\b(otp|one[- ]time|verification code|pass ?code|m?pin)\\b");
+    // ignore safety warnings like "Never share your PIN or OTP" unless 4+ digits follow in the same sentence
+    private static final Pattern SAFETY_WARNING = Pattern.compile(
+        "(?iU)\\b(?:never|do\\s+not|don't)\\s+(?:share|disclose|tell|give)\\b(?![^.!?\\r\\n]*\\d{4,})[^.!?\\r\\n]*");
 
     private SmsFilter() {}
 
@@ -28,7 +31,8 @@ final class SmsFilter {
         if (PERSONAL_NUMBER.matcher(compact).matches()) {
             return "From a personal phone number, so it stays private.";
         }
-        if (CODE.matcher(body).find()) {
+        String check = SAFETY_WARNING.matcher(body).replaceAll("");
+        if (CODE.matcher(check).find()) {
             return "It mentions a code, OTP or PIN, so it stays private.";
         }
         if (!AMOUNT.matcher(body).find()) {
