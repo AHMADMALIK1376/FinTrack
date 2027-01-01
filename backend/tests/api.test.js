@@ -3,7 +3,7 @@
 // Rules: AUTH-01 – AUTH-04, SEC-01, SEC-02, DB-09, DB-10, ACC-01, ACC-04, TXN-01, TXN-02, BUD-01, BUD-03, GOAL-01, GOAL-02, RPT-01.
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
-const { resetDatabase, adminQuery, startPhpServer } = require('./setup');
+const { resetDatabase, adminQuery, startPhpServer, signUp } = require('./setup');
 
 let server;
 let baseUrl;
@@ -19,16 +19,15 @@ async function call(method, path, { token, body } = {}) {
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-/** Registers a user and returns { token, user, accounts, categories }. */
+/** Signs up and verifies a user, and returns { token, user, accounts, categories }. */
 async function newUser(name) {
   const email = `${name.toLowerCase().replace(/\W/g, '')}@test.pk`;
-  const reg = await call('POST', '/api/auth/register', { body: { full_name: name, email, password: 'secret123' } });
-  assert.strictEqual(reg.status, 201, JSON.stringify(reg.body));
-  const token = reg.body.token;
+  const reg = await signUp(baseUrl, { full_name: name, email, password: 'secret123' });
+  const token = reg.token;
   const accounts = (await call('GET', '/api/accounts', { token })).body;
   const categories = (await call('GET', '/api/categories', { token })).body;
   const cat = (n) => categories.find((c) => c.name === n).category_id;
-  return { token, user: reg.body.user, email, cash: accounts[0].account_id, cat };
+  return { token, user: reg.user, email, cash: accounts[0].account_id, cat };
 }
 
 before(async () => {
@@ -565,7 +564,7 @@ describe('too many wrong passwords (SEC-05)', () => {
   const email = 'locked@test.pk';
   before(async () => {
     await adminQuery('DELETE FROM login_attempts');
-    await call('POST', '/api/auth/register', { body: { full_name: 'Locked Out', email, password: 'right-password' } });
+    await signUp(baseUrl, { full_name: 'Locked Out', email, password: 'right-password' });
   });
   after(() => adminQuery('DELETE FROM login_attempts'));
 

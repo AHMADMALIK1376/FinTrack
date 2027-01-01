@@ -15,14 +15,14 @@ function base64url_decode(string $data): string
     return base64_decode(strtr($data, '-_', '+/')) ?: '';
 }
 
-/** Creates a token for a user row (user_id, full_name, email). */
+/** Creates a token for a user row (user_id, full_name, email, session_version). */
 function jwt_sign(array $user): string
 {
     $header = base64url_encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
     $now = time();
     $payload = base64url_encode(json_encode([
         'id' => (int) $user['user_id'], 'name' => $user['full_name'], 'email' => $user['email'],
-        'iat' => $now, 'exp' => $now + 7 * 24 * 3600,
+        'version' => (int) $user['session_version'], 'iat' => $now, 'exp' => $now + 7 * 24 * 3600,
     ]));
     $signature = base64url_encode(hash_hmac('sha256', "$header.$payload", jwt_secret(), true));
     return "$header.$payload.$signature";

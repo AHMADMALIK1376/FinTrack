@@ -14,5 +14,9 @@ services:
         generateValue: true
       - key: CLIENT_IP_HEADER  # Render puts the visitor's real address here (for the wrong-password limit)
         value: True-Client-IP
+      - key: BREVO_API_KEY     # sends the sign-up and password reset codes (see README, "Putting FinTrack online")
+        sync: false
+      - key: MAIL_FROM         # the sender address confirmed in Brevo
+        sync: false
       - key: CORS_ORIGINS      # the Android app's own addresses
         value: https://localhost,capacitor://localhost

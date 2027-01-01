@@ -49,15 +49,15 @@ BEGIN
     -- the people
     FOR i IN 1 .. array_length(family, 1) LOOP
         IF family[i][2] IS NOT NULL AND family[i][2] LIKE '%@demo.pk' THEN
-            INSERT INTO users (full_name, email, password_hash) VALUES (family[i][1], family[i][2], v_hash);
+            INSERT INTO users (full_name, email, password_hash, email_verified_at) VALUES (family[i][1], family[i][2], v_hash, NOW());
         END IF;
     END LOOP;
     FOR i IN 1 .. array_length(office, 1) LOOP
         IF office[i][2] LIKE '%@demo.pk' THEN
-            INSERT INTO users (full_name, email, password_hash) VALUES (office[i][1], office[i][2], v_hash);
+            INSERT INTO users (full_name, email, password_hash, email_verified_at) VALUES (office[i][1], office[i][2], v_hash, NOW());
         END IF;
     END LOOP;
-    INSERT INTO users (full_name, email, password_hash) VALUES ('Ayesha Khan', 'ayesha.friends@demo.pk', v_hash) ON CONFLICT DO NOTHING;
+    INSERT INTO users (full_name, email, password_hash, email_verified_at) VALUES ('Ayesha Khan', 'ayesha.friends@demo.pk', v_hash, NOW()) ON CONFLICT DO NOTHING;
 
     -- 1. Family Committee: order 1 - 10 as listed, rounds 1 and 2 paid out
     INSERT INTO committees (name, organizer_id, amount, member_count, start_month, due_day, payout_day, payout_method, invite_code, status, order_set_at, created_at)

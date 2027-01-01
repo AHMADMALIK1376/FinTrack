@@ -46,31 +46,38 @@
         </div>
       </div>
 
-      <div class="ft-seg d-flex" role="tablist" aria-label="Log in or create an account">
+      <!-- data-modes: in which forms (MODES below) each part is shown -->
+      <div class="ft-seg d-flex" data-modes="login signup" role="tablist" aria-label="Log in or create an account">
         <button type="button" role="tab" id="tabLogin" aria-selected="true">Log in</button>
         <button type="button" role="tab" id="tabSignup" aria-selected="false">Sign up</button>
       </div>
 
-      <div class="ft-field d-none" id="nameField">
+      <div class="ft-field d-none" data-modes="signup">
         <label for="full_name">Full name</label>
         <div class="ft-inbox"><span id="nameIcon"></span><input id="full_name" name="full_name" autocomplete="name" placeholder="e.g. Ayesha Khan" maxlength="100"></div>
       </div>
-      <div class="ft-field">
+      <div class="ft-field" data-modes="login signup forgot">
         <label for="email">Email</label>
         <div class="ft-inbox"><span id="mailIcon"></span><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
       </div>
-      <div class="ft-field">
-        <label for="password">Password</label>
+      <div class="ft-field d-none" data-modes="verify reset">
+        <label for="codeInput">6-digit code</label>
+        <div class="ft-inbox"><span id="codeIcon"></span><input id="codeInput" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></div>
+      </div>
+      <div class="ft-field" data-modes="login signup reset">
+        <label for="password" id="pwLabel">Password</label>
         <div class="ft-inbox"><span id="lockIcon"></span><input id="password" name="password" type="password" autocomplete="current-password" required>
           <button type="button" id="showPw" aria-label="Show password" aria-pressed="false"></button></div>
-        <p class="ft-muted d-none" id="pwHint" style="margin-top:2px">Use at least 6 characters. We store only a secure hash of it.</p>
+        <p class="ft-muted d-none" id="pwHint" data-modes="signup reset" style="margin-top:2px">Use at least 6 characters. We store only a secure hash of it.</p>
+        <button type="button" class="ft-forgot" id="forgotBtn" data-modes="login">Forgot password?</button>
       </div>
-      <label class="ft-check" id="rememberRow"><input type="checkbox" id="remember" checked>Keep me logged in on this computer</label>
+      <label class="ft-check" id="rememberRow" data-modes="login signup"><input type="checkbox" id="remember" checked>Keep me logged in on this computer</label>
 
       <div class="ft-error d-none" id="authError" role="alert"></div>
       <button class="ft-submit" id="submitBtn"><span id="submitText">Log in</span><span id="submitIcon"></span></button>
+      <p class="ft-auth-switch d-none" data-modes="verify reset">Didn’t get it? <button type="button" id="resendBtn">Send a new code</button></p>
       <p class="ft-auth-switch"><span id="switchText">New here?</span> <button type="button" id="switchBtn">Create an account</button></p>
-      <div class="ft-note" id="demoNote"><span id="helpIcon"></span><span>Demo account: <b style="margin:0">demo@fintrack.pk</b> / <b style="margin:0">demo1234</b></span></div>
+      <div class="ft-note" id="demoNote" data-modes="login"><span id="helpIcon"></span><span>Demo account: <b style="margin:0">demo@fintrack.pk</b> / <b style="margin:0">demo1234</b></span></div>
     </form>
   </div>
 </div>
@@ -83,39 +90,77 @@
   // icons
   chips.innerHTML = [['swap', 'Track every rupee'], ['pie', 'Budget each month'], ['target', 'Grow your savings']]
     .map(([i, t]) => `<span>${icon(i, 16)}${t}</span>`).join('');
-  nameIcon.innerHTML = icon('users', 18); mailIcon.innerHTML = icon('mail', 18); lockIcon.innerHTML = icon('lock', 18);
+  nameIcon.innerHTML = icon('users', 18); mailIcon.innerHTML = icon('mail', 18); lockIcon.innerHTML = icon('lock', 18); codeIcon.innerHTML = icon('check', 18);
   showPw.innerHTML = icon('eye', 18); submitIcon.innerHTML = icon('arrowr', 18); helpIcon.innerHTML = icon('help', 18);
 
-  // the form text for each tab
+  // one form, five modes. `other` is the link at the bottom, and `to` is the mode it opens
   const MODES = {
-    login: { title: 'Welcome back', sub: 'Log in to see your money.', button: 'Log in', path: '/auth/login',
-             ask: 'New here?', other: 'Create an account' },
-    signup: { title: 'Create your account', sub: 'It takes a minute. We start you with a Cash account and categories.', button: 'Create account', path: '/auth/register',
-              ask: 'Already have an account?', other: 'Log in' },
+    login: { title: 'Welcome back', sub: 'Log in to see your money.', button: 'Log in',
+             ask: 'New here?', other: 'Create an account', to: 'signup' },
+    signup: { title: 'Create your account', sub: 'It takes a minute. We start you with a Cash account and categories.', button: 'Create account',
+              ask: 'Already have an account?', other: 'Log in', to: 'login' },
+    verify: { title: 'Check your email', sub: 'We sent a 6-digit code to {email}. It works for 10 minutes. If you don’t see it, look in spam.', button: 'Verify and continue',
+              ask: 'Not your email?', other: 'Back to log in', to: 'login', resend: '/auth/resend-code' },
+    forgot: { title: 'Forgot your password?', sub: 'Enter your email and we’ll send you a 6-digit code.', button: 'Send code',
+              ask: 'Remembered it?', other: 'Log in', to: 'login' },
+    reset: { title: 'Choose a new password', sub: 'If {email} has a FinTrack account, a 6-digit code is on its way. It works for 10 minutes. If you don’t see it, look in spam.', button: 'Change password',
+             ask: 'Remembered it?', other: 'Log in', to: 'login', resend: '/auth/forgot-password' },
   };
   let mode = 'login';
+  // the email a code was sent to, kept for this tab so reloading the page doesn't lose it
+  const codeEmail = {
+    get value() { return sessionStorage.getItem('ft_code_email') || ''; },
+    set value(v) { if (v) sessionStorage.setItem('ft_code_email', v); else sessionStorage.removeItem('ft_code_email'); },
+  };
 
   function setMode(next) {
-    mode = next;
+    mode = MODES[next] && (!MODES[next].resend || codeEmail.value) ? next : 'login';
     const m = MODES[mode];
-    const signup = mode === 'signup';
-    formTitle.textContent = m.title; formSub.textContent = m.sub; submitText.textContent = m.button;
+    formTitle.textContent = m.title; formSub.textContent = m.sub.replace('{email}', codeEmail.value); submitText.textContent = m.button;
     switchText.textContent = m.ask; switchBtn.textContent = m.other;
-    document.body.classList.toggle('ft-signup', signup);
-    tabLogin.setAttribute('aria-selected', !signup); tabSignup.setAttribute('aria-selected', signup);
-    nameField.classList.toggle('d-none', !signup);
-    pwHint.classList.toggle('d-none', !signup);
-    demoNote.classList.toggle('d-none', signup);
-    full_name.required = signup;
-    password.autocomplete = signup ? 'new-password' : 'current-password';
-    password.placeholder = signup ? 'At least 6 characters' : '';
+    document.querySelectorAll('[data-modes]').forEach((el) => el.classList.toggle('d-none', !el.dataset.modes.split(' ').includes(mode)));
+    document.body.classList.toggle('ft-signup', mode !== 'login');
+    tabLogin.setAttribute('aria-selected', mode === 'login'); tabSignup.setAttribute('aria-selected', mode === 'signup');
+    full_name.required = mode === 'signup';
+    const newPassword = mode === 'signup' || mode === 'reset';
+    pwLabel.textContent = mode === 'reset' ? 'New password' : 'Password';
+    password.autocomplete = newPassword ? 'new-password' : 'current-password';
+    password.placeholder = newPassword ? 'At least 6 characters' : '';
+    password.value = ''; codeInput.value = '';
     authError.classList.add('d-none');
-    history.replaceState(null, '', signup ? '#signup' : '#');
-    (signup ? full_name : email).focus();
+    history.replaceState(null, '', mode === 'login' ? '#' : '#' + mode);
+    ({ signup: full_name, verify: codeInput, reset: codeInput }[mode] || email).focus();
   }
   tabLogin.addEventListener('click', () => setMode('login'));
   tabSignup.addEventListener('click', () => setMode('signup'));
-  switchBtn.addEventListener('click', () => setMode(mode === 'signup' ? 'login' : 'signup'));
+  forgotBtn.addEventListener('click', () => setMode('forgot'));
+  switchBtn.addEventListener('click', () => setMode(MODES[mode].to));
+  codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6); });
+
+  // "Send a new code" can be used once a minute; the server checks this too
+  let resendTimer;
+  function waitToResend(seconds = 60) {
+    clearInterval(resendTimer);
+    const show = () => {
+      resendBtn.disabled = seconds > 0;
+      resendBtn.textContent = seconds > 0 ? `Send a new code in ${seconds} s` : 'Send a new code';
+      if (seconds-- <= 0) clearInterval(resendTimer);
+    };
+    resendTimer = setInterval(show, 1000);
+    show();
+  }
+  resendBtn.addEventListener('click', async () => {
+    resendBtn.disabled = true;
+    try {
+      await api(MODES[mode].resend, { method: 'POST', body: { email: codeEmail.value } });
+      codeInput.value = '';
+      showMessage('A new code is on its way. Older codes no longer work.', true);
+      waitToResend();
+    } catch (err) {
+      showMessage(err.message);
+      resendBtn.disabled = false;
+    }
+  });
 
   showPw.addEventListener('click', () => {
     const show = password.type === 'password';
@@ -124,32 +169,82 @@
     showPw.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   });
 
-  function showError(message) {
-    authError.innerHTML = `${icon('alert', 18)}<span>${esc(message)}</span>`;
+  function showMessage(message, good = false) {
+    authError.innerHTML = `${icon(good ? 'check' : 'alert', 18)}<span>${esc(message)}</span>`;
+    authError.classList.toggle('ok', good);
     authError.classList.remove('d-none');
+  }
+
+  /** What is wrong with the form in this mode, or null. */
+  function problem() {
+    const shown = (input) => !input.closest('[data-modes]').classList.contains('d-none');
+    if (shown(full_name) && !full_name.value.trim()) return 'Please enter your name.';
+    if (shown(email) && (!email.value.trim() || !email.checkValidity())) return 'Please enter a valid email address.';
+    if (shown(codeInput) && codeInput.value.length !== 6) return 'Enter the 6-digit code from the email.';
+    if (mode === 'login' && !password.value) return 'Please enter your password.';
+    if (shown(password) && mode !== 'login' && password.value.length < 6) return 'Your password needs at least 6 characters.';
+    return null;
+  }
+
+  // what the button does in each mode
+  const SUBMIT = {
+    async login() {
+      try {
+        enter(await send('/auth/login', { email: email.value.trim(), password: password.value, remember: remember.checked }));
+      } catch (err) {
+        if (!err.data?.needs_verification) throw err;
+        codeEmail.value = err.data.email;
+        setMode('verify');
+        showMessage(err.message);
+      }
+    },
+    async signup() {
+      const data = await send('/auth/register', { full_name: full_name.value.trim(), email: email.value.trim(), password: password.value });
+      codeEmail.value = data.email;
+      setMode('verify');
+      waitToResend();
+      if (!data.code_sent) showMessage('Your account is ready, but the email could not be sent. Try “Send a new code” in a minute.');
+    },
+    async verify() {
+      enter(await send('/auth/verify-email', { email: codeEmail.value, code: codeInput.value, remember: remember.checked }));
+    },
+    async forgot() {
+      await send('/auth/forgot-password', { email: email.value.trim() });
+      codeEmail.value = email.value.trim();
+      setMode('reset');
+      waitToResend();
+    },
+    async reset() {
+      const data = await send('/auth/reset-password', { email: codeEmail.value, code: codeInput.value, password: password.value });
+      email.value = codeEmail.value;
+      codeEmail.value = '';
+      setMode('login');
+      password.focus();
+      showMessage(data.message, true);
+    },
+  };
+  const send = (path, body) => api(path, { method: 'POST', body });
+  function enter(data) {
+    codeEmail.value = '';
+    auth.save(data, remember.checked);
+    location.href = auth.nextPage();
   }
 
   authForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const body = { email: email.value.trim(), password: password.value, remember: remember.checked };
-    if (mode === 'signup') body.full_name = full_name.value.trim();
-    if (mode === 'signup' && !body.full_name) return showError('Please enter your name.');
-    if (!body.email || !email.checkValidity()) return showError('Please enter a valid email address.');
-    if (mode === 'signup' && body.password.length < 6) return showError('Your password needs at least 6 characters.');
-    if (!body.password) return showError('Please enter your password.');
+    const wrong = problem();
+    if (wrong) return showMessage(wrong);
     authError.classList.add('d-none');
     submitBtn.disabled = true;
     try {
-      const data = await api(MODES[mode].path, { method: 'POST', body });
-      auth.save(data, remember.checked);
-      location.href = auth.nextPage();
+      await SUBMIT[mode]();
     } catch (err) {
-      showError(err.message);
-      submitBtn.disabled = false;
+      showMessage(err.message);
     }
+    submitBtn.disabled = false;
   });
 
-  setMode(location.hash === '#signup' ? 'signup' : 'login');
+  setMode(location.hash.slice(1));
 </script>
 </body>
 </html>

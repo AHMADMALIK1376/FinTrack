@@ -2,7 +2,7 @@
 // skipping codes and non-payments, catching duplicates, adding once, remembering choices, privacy.
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert');
-const { resetDatabase, startPhpServer } = require('./setup');
+const { resetDatabase, startPhpServer, signUp } = require('./setup');
 
 let server;
 let baseUrl;
@@ -19,9 +19,8 @@ async function call(method, path, { token, body, raw, type } = {}) {
 
 async function newUser(name) {
   const email = `${name.toLowerCase().replace(/\W/g, '')}@sms.test.pk`;
-  const reg = await call('POST', '/api/auth/register', { body: { full_name: name, email, password: 'secret123' } });
-  assert.strictEqual(reg.status, 201, JSON.stringify(reg.body));
-  return { token: reg.body.token };
+  const reg = await signUp(baseUrl, { full_name: name, email, password: 'secret123' });
+  return { token: reg.token };
 }
 
 const ok = (res, status) => assert.strictEqual(res.status, status, JSON.stringify(res.body));

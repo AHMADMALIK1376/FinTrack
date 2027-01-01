@@ -15,6 +15,9 @@ Run these in order in **pgAdmin 4 → Query Tool**, connected to a database name
 | `09_recurring.sql` | Recurring transactions: ENUM `recurrence_kind`, table `recurring_transactions`, `transactions.recurring_id`, and `post_due_recurring()`, which posts every due date (month-end safe, catches up missed dates, `FOR UPDATE SKIP LOCKED`) |
 | `10_reports.sql` | Materialized view `report_monthly_averages` (average per user, per month and category, over all users) and `refresh_reports(max_age)`, which rebuilds it with `REFRESH … CONCURRENTLY` |
 | `11_indexes.sql` | Replaces `idx_txn_category` with `idx_txn_category_date (category_id, txn_date) INCLUDE (amount)`, chosen from the performance study |
+| `12_committees.sql` | Committees (BC): members, rounds, payments and the one-time draw |
+| `13_imports.sql` | SMS import: review inbox, forwarding keys, duplicates, add once |
+| `14_email_codes.sql` | Emailed 6-digit codes for sign-up and forgotten passwords: `email_codes` (hashes only), `create_email_code()` (limits how often) and `check_email_code()` (10 minutes, one use, 5 wrong tries), plus `users.email_verified_at` and `users.session_version`. Existing users count as verified |
 | `perf/generate.sql`, `perf/explain.sql` | The performance study: 285,000 fake transactions in a separate `fintrack_perf` database, and `EXPLAIN ANALYZE` of the website's queries with and without the indexes. Results: `docs/performance.md` |
 | `demo/two_sessions_transfer.sql` | Class demo in two pgAdmin windows: two transfers at the same moment, first without a row lock (the account goes below zero), then with `transfer_money()` (the second one waits and is refused) |
 
