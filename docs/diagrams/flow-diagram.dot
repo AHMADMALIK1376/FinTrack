@@ -7,9 +7,10 @@ digraph flow {
   edge [color="#2F5597", penwidth=1.5, fontname="Carlito", fontsize=13];
 
   start [shape=ellipse, fillcolor="#DAE8D5", color="#4E7D3C", label="Start: user opens the FinTrack website or Android app"];
-  login [label="1. Sign up / Log in"];
+  login [label="1. Sign up / Log in\n(a new user enters the 6-digit code from their email)"];
   valid [shape=diamond, style=filled, fillcolor="#FFF2CC", color="#BF9000", height=1, label="2. Login details valid?"];
   error [fillcolor="#F8D7DA", color="#A52A2A", width=3, label="Show error message\n(after 5 wrong passwords:\nwait up to 10 minutes)"];
+  forgot [fillcolor="#FDF6EE", color="#B45F06", width=3, label="Forgot password: enter the\nemailed code and choose\na new password"];
   keep  [label="3. Stay logged in: PHP session (website)\nor login token (Android app)"];
   dash  [label="4. Dashboard: due recurring transactions are added,\nthen balances, income vs. expense, charts, budget warnings"];
   act   [label="5. Choose what to do: accounts and transfers, categories,\ntransactions, budgets and savings goals,\ncommittees (BC), SMS import, reports"];
@@ -25,11 +26,13 @@ digraph flow {
   valid -> keep [label=" Yes"];
   valid -> error [label="No"];
   error -> login [constraint=false];
+  login -> forgot [dir=both, constraint=false, color="#B45F06"];
   keep -> dash -> act -> api -> db -> show -> more;
   sms -> act [constraint=false, color="#B45F06"];
   more -> act [label=" Yes", constraint=false, tailport=e, headport=se];
   more -> out [label=" No"];
   out -> end;
+  { rank=same; login; forgot }
   { rank=same; valid; error }
   { rank=same; act; sms }
 }

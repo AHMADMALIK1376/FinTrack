@@ -15,12 +15,13 @@ The proposal's note about "one language (JavaScript)" no longer applies: the pag
 
 ## Database (proposal, section 5)
 
-The six proposed tables are all still there. Thirteen were added, so there are now **19 tables**:
+The six proposed tables are all still there. Fourteen were added, so there are now **20 tables**:
 
 | Added for | New tables | Why |
 |-----------|------------|-----|
 | Audit log | `audit_log` | To see who changed what and when, even after a row is deleted |
 | Log-in limit | `login_attempts` | To stop password guessing: 5 wrong passwords in 10 minutes means waiting |
+| Emailed codes | `email_codes` | To check that a new user's email is theirs, and to let users reset a forgotten password |
 | Recurring transactions | `recurring_transactions` | So rent and other repeating items don't have to be typed in every time |
 | Report averages | `report_refreshes` | To know when the stored averages were last rebuilt, so this happens at most once a day |
 | Committees (BC) | `committees`, `committee_members`, `committee_rounds`, `committee_payments`, `committee_events` | To run a committee with family and friends, with fairness rules kept by the database |
@@ -36,6 +37,7 @@ its own data types, roles with limited rights, row locks for transfers made at t
 Added beyond the six proposed modules:
 
 - Recurring transactions, committees (BC) and SMS import, as above
+- Email verification at sign-up and a forgot password page, both with a 6-digit code sent by email
 - A Reports page for the whole year, and an Activity list of past changes
 - An Android app, so payment SMS can be sent to FinTrack automatically
 - Hosting settings, so FinTrack can run online and not only on our laptops
@@ -47,5 +49,5 @@ Added beyond the six proposed modules:
 ## Diagrams
 
 The pictures inside the PDF show the original plan. The current ones are
-[er-diagram.png](diagrams/er-diagram.png) (all 19 tables) and [flow-diagram.png](diagrams/flow-diagram.png).
+[er-diagram.png](diagrams/er-diagram.png) (all 20 tables) and [flow-diagram.png](diagrams/flow-diagram.png).
 Each picture is made from the `.dot` file next to it with [Graphviz](https://graphviz.org/); the command is at the top of the file.

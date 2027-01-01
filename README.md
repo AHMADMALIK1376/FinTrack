@@ -43,11 +43,11 @@ database itself** (keys, constraints, triggers, views, functions and transaction
 
 ## Database design
 
-19 tables. The six main ones (`users`, `accounts`, `categories`, `transactions`, `budgets`, `savings_goals`) are in third
+20 tables. The six main ones (`users`, `accounts`, `categories`, `transactions`, `budgets`, `savings_goals`) are in third
 normal form (3NF): each user owns their accounts, categories, budgets and goals, and every transaction belongs to one
-account and one category. The other 13 are for recurring transactions, committees, SMS import and logs.
+account and one category. The other 14 are for recurring transactions, committees, SMS import, emailed codes and logs.
 
-<p align="center"><img src="docs/diagrams/er-diagram.png" alt="ER diagram of the 19 tables" width="800"></p>
+<p align="center"><img src="docs/diagrams/er-diagram.png" alt="ER diagram of the 20 tables" width="800"></p>
 
 **Advanced database features used:**
 
