@@ -46,6 +46,7 @@ function session_set_user(array $user, bool $remember): void
         'id' => (int) $user['user_id'],
         'name' => $user['full_name'],
         'email' => $user['email'],
+        'version' => (int) $user['session_version'],
     ];
     session_write_close();
 }

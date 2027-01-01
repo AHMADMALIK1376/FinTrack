@@ -417,6 +417,11 @@ select.ft-input { appearance: auto; padding-right: 8px; }
 .ft-submit { min-height: 52px; border-radius: 14px; border: 0; background: var(--ft-brand); color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 20px rgba(47, 111, 214, .28); width: 100%; }
 .ft-error { display: flex; gap: 10px; align-items: flex-start; background: #FEF2F2; color: var(--ft-red); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
 
+.ft-error.ok { background: #ECFDF5; color: #047857; }
+#codeInput { font-size: 20px; letter-spacing: .3em; font-weight: 600; }
+.ft-forgot { align-self: flex-end; border: 0; background: transparent; padding: 4px 2px; font-size: 13px; font-weight: 600; color: var(--ft-brand); }
+.ft-auth-switch button:disabled { color: var(--ft-muted); }
+
 /* log in / sign up: the switch line under the button */
 .ft-auth-switch { margin: 0; text-align: center; font-size: 14px; color: #475569; }
 .ft-auth-switch button { border: 0; background: transparent; padding: 6px 2px; font: inherit; font-weight: 600; color: var(--ft-brand); }

@@ -117,7 +117,7 @@ async function api(path, { method = 'GET', body, timeout = 75000 } = {}) {
   if (res.status === 401 && (auth.isLoggedIn || sessionEnded)) { sessionExpired(); return new Promise(() => {}); }   // one dialog, no extra error messages
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Please try again.'), { data });   // err.data: the whole answer
   return data;
 }
 

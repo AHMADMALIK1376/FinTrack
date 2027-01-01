@@ -11,6 +11,8 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/http.php';
+require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/email_codes.php';
 foreach (glob(__DIR__ . '/routes/*.php') as $file) {
     require_once $file;
 }
@@ -25,6 +27,10 @@ function routes(): array
         ['GET', '/api/health', 'health', false],
         ['POST', '/api/auth/register', 'auth_register', false],
         ['POST', '/api/auth/login', 'auth_login', false],
+        ['POST', '/api/auth/verify-email', 'auth_verify_email', false],
+        ['POST', '/api/auth/resend-code', 'auth_resend_code', false],
+        ['POST', '/api/auth/forgot-password', 'auth_forgot_password', false],
+        ['POST', '/api/auth/reset-password', 'auth_reset_password', false],
         ['POST', '/api/auth/logout', 'auth_logout', false],
         ['GET', '/api/accounts', 'accounts_list', true],
         ['POST', '/api/accounts', 'accounts_create', true],
@@ -117,14 +123,18 @@ function current_user(): array
     $token = str_starts_with($header, 'Bearer ') ? substr($header, 7) : '';
     if ($token !== '') {
         $user = jwt_verify($token);
-        if ($user === null) {
-            throw new ApiError(401, 'Your session has expired. Please log in again.');
-        }
-        return $user;
     }
-    $user = session_user();
-    if ($user === null) {
-        throw new ApiError(401, 'Please log in first.');
+    else {
+        $user = session_user();
+        if ($user === null) {
+            throw new ApiError(401, 'Please log in first.');
+        }
+    }
+    // AUTH-05: a password reset raises session_version, so log-ins from before it stop working.
+    // Log-ins made before this check existed have no number and count as version 1.
+    $row = $user === null ? null : query_one('SELECT session_version FROM users WHERE user_id = ?', [$user['id']]);
+    if ($row === null || (int) $row['session_version'] !== (int) ($user['version'] ?? 1)) {
+        throw new ApiError(401, 'Your session has expired. Please log in again.');
     }
     return $user;
 }

@@ -32,7 +32,7 @@ database itself** (keys, constraints, triggers, views, functions and transaction
 
 | Module | What it does |
 |--------|--------------|
-| 👤 **User management** | Register, log in and log out. Passwords are stored as bcrypt hashes. |
+| 👤 **User management** | Register with an emailed 6-digit code, log in and log out, and reset a forgotten password by email. Passwords are stored as bcrypt hashes. |
 | 🏦 **Accounts** | Bank, cash, wallet (JazzCash, Easypaisa) and card accounts with live balances. Transfer money between accounts. |
 | 🏷️ **Categories** | Income and expense types such as Salary, Food, Rent and Bills. New users get a starter set. |
 | 💸 **Transactions** | Add, edit, delete, search and filter income and expenses by month, type and category. |
@@ -59,6 +59,7 @@ transaction belongs to one account and one category.
 - **Roles and privileges:** the website connects as `fintrack_app`, which can work with data but cannot drop or alter tables or touch the audit log; `fintrack_report` can only read the report views.
 - **Committees:** `12_committees.sql` adds five tables (`committees`, `committee_members`, `committee_rounds`, `committee_payments`, `committee_events`), three enum types and the `committee_round_status` view. The database itself keeps committees fair: a trigger refuses more members than places (locking the committee row so two people can't take the last place at once), `UNIQUE` constraints give every member one turn, `start_committee()` draws or sets the order once under `SELECT … FOR UPDATE`, another trigger refuses a payout until every payment is confirmed (and never twice), and the history is append-only like the audit log.
 - **SMS import:** `13_imports.sql` adds the review inbox (`imported_messages`), private forwarding keys (only their SHA-256 hash is stored) and two tables that remember your choices. A `UNIQUE` hash stops the same SMS being saved twice, a trigger marks a repeated transaction ID as a duplicate and suggests an account and a category, and `add_imported_message()` adds a message as a transaction exactly once, under `SELECT … FOR UPDATE`, checking that money in gets an income category and money out an expense one.
+- **Emailed codes:** `14_email_codes.sql` adds `email_codes`. `create_email_code()` limits how often codes can be asked for, under an advisory lock, and `check_email_code()` checks a code under `SELECT … FOR UPDATE`: 10 minutes, one use, 5 wrong tries. Only a keyed hash of each code is stored.
 - **Indexes:** on `transactions(account_id, txn_date)`, `transactions(category_id)` and the `user_id` columns, to keep reports fast.
 
 See [`database/`](database) for the SQL scripts and some queries to try.
@@ -102,6 +103,7 @@ FinTrack/
 │   ├── 11_indexes.sql         index from the performance study
 │   ├── 12_committees.sql      committees (BC): members, rounds, payments, the one-time draw
 │   ├── 13_imports.sql         SMS import: review inbox, forwarding keys, duplicates, add once
+│   ├── 14_email_codes.sql     emailed codes: verify email, forgot password
 │   ├── perf/                  100,000+ row performance test (generate.sql, explain.sql)
 │   ├── demo/                  two-window pgAdmin demo: transfers at the same moment; sample committees and SMS
 │   └── tests/                 database tests (run in pgAdmin or with npm test)
@@ -117,10 +119,12 @@ FinTrack/
 │       ├── db.php             PDO connection and "run as this user" helpers (audit log)
 │       ├── jwt.php            login tokens (HS256)
 │       ├── env.php, http.php  settings from .env, JSON in and out
+│       ├── mail.php           sends email through Brevo's web API (or to a file on a laptop)
+│       ├── email_codes.php    makes, emails and checks the 6-digit codes
 │       ├── sms_parser.php     reads bank, JazzCash and Easypaisa SMS
 │       └── routes/            auth, accounts, categories, transactions, budgets, goals, reports, activity, committees, imports
 ├── frontend/              the website
-│   ├── index.html             log in / register
+│   ├── index.html             log in / register / email code / forgot password
 │   ├── dashboard.html         balance, income, expense, money flow, budget usage, goals
 │   ├── reports.html           the year by month and category, printable
 │   ├── transactions.html      list, filter, add, edit, delete
@@ -150,10 +154,10 @@ FinTrack/
 
 1. Open pgAdmin 4, right-click **Databases → Create → Database…** and name it `fintrack`.
 2. Select `fintrack`, open **Tools → Query Tool**.
-3. Open and run (F5) each file from the `database/` folder **in order**: `01_schema.sql`, `02_triggers.sql`, `03_views_functions.sql`, `04_seed.sql` (sample data), `05_audit.sql` (audit log), `06_roles.sql` (the `fintrack_app` and `fintrack_report` roles), `07_types.sql` (FinTrack's own data types), `08_login_attempts.sql` (log-in limit), `09_recurring.sql` (recurring transactions), `10_reports.sql` (report averages), `11_indexes.sql`, `12_committees.sql` (committees) and `13_imports.sql` (SMS import).
+3. Open and run (F5) each file from the `database/` folder **in order**: `01_schema.sql`, `02_triggers.sql`, `03_views_functions.sql`, `04_seed.sql` (sample data), `05_audit.sql` (audit log), `06_roles.sql` (the `fintrack_app` and `fintrack_report` roles), `07_types.sql` (FinTrack's own data types), `08_login_attempts.sql` (log-in limit), `09_recurring.sql` (recurring transactions), `10_reports.sql` (report averages), `11_indexes.sql`, `12_committees.sql` (committees), `13_imports.sql` (SMS import) and `14_email_codes.sql` (emailed codes).
 To try them with sample data, also run `database/demo/committees_demo.sql` and `database/demo/sms_demo.sql`, then log in as `demo@fintrack.pk` / `demo1234`.
 
-**Already have a `fintrack` database from an earlier step?** Run just the files you don't have yet, in order. Since step 5: `03_views_functions.sql` (faster `check_budget()`), `10_reports.sql` and `11_indexes.sql`. For committees: `12_committees.sql` (and `demo/committees_demo.sql` for sample committees). For SMS import: `13_imports.sql` (and `demo/sms_demo.sql`). Your data stays.
+**Already have a `fintrack` database from an earlier step?** Run just the files you don't have yet, in order. Since step 5: `03_views_functions.sql` (faster `check_budget()`), `10_reports.sql` and `11_indexes.sql`. For committees: `12_committees.sql` (and `demo/committees_demo.sql` for sample committees). For SMS import: `13_imports.sql` (and `demo/sms_demo.sql`). For emailed codes: `14_email_codes.sql`, **before** you start the new website code, because every page checks a column it adds; also add `MAIL_LOG_FILE=mail.log` to `backend/.env`. Your data stays.
 
 Or from a terminal:
 
@@ -174,6 +178,8 @@ Open **http://localhost:3000** in your browser.
 
 **Demo login** (from the sample data): `demo@fintrack.pk` / `demo1234`
 
+**Sign-up and forgot password codes:** on your laptop no email is sent. With `MAIL_LOG_FILE=mail.log` in `backend/.env` (already in `.env.example`), each email is added to `backend/mail.log`; open it to read the code.
+
 **Recurring transactions** (rent every month, a bus pass every week) are posted when you log in. If nobody logs in for a while, a daily job can post them; on Windows, once, in PowerShell (change the path to your PHP and FinTrack folders):
 
 ```powershell
@@ -192,11 +198,12 @@ FinTrack runs online as one small Docker container on **Render** (the PHP API an
    ```
    It runs every script in `database/` in order, gives the website's account (`fintrack_app`) a new random password, and prints the `DATABASE_URL` for the website. It refuses to install over an existing FinTrack database unless you add `--reset` (which deletes its data). Leave out `--with-demo` for no sample committees and SMS.
 2. **Website (Render).** On [render.com](https://render.com): New → Blueprint → this repository. Render reads `render.yaml`, builds the `Dockerfile`, makes a random `JWT_SECRET`, and asks for `DATABASE_URL`: paste the line the installer printed. FinTrack is then live at `https://fintrack-….onrender.com`.
+3. **Email (Brevo).** Sign-up and forgot password email a code. Render's free plan blocks the normal email ports, so FinTrack uses [Brevo](https://www.brevo.com)'s web API (free: 300 emails a day). In Brevo, add and confirm a sender address, make an API key, and turn off **Block unknown IP addresses** under Security → Authorized IPs if it is on (Render's address can change). In Render → Environment set `BREVO_API_KEY` and `MAIL_FROM` (the confirmed sender). Until both are set, sign-up and password reset answer "can't send emails right now"; logging in still works.
 
 Good to know:
 - On the free plan Render puts the service to sleep after 15 minutes without visits; the next visit takes about a minute to wake it.
 - The website connects only as `fintrack_app`, which can't change the tables; the owner's connection string stays on your computer.
-- Settings for online use (`DATABASE_URL`, `CLIENT_IP_HEADER`, `CORS_ORIGINS`) are explained in `backend/.env.example`.
+- Settings for online use (`DATABASE_URL`, `CLIENT_IP_HEADER`, `CORS_ORIGINS`, `BREVO_API_KEY`, `MAIL_FROM`) are explained in `backend/.env.example`.
 - CI builds the Docker image and runs it against a database made by the installer on every pull request.
 
 ## Android app
@@ -215,6 +222,7 @@ This rebuilds a separate database called `fintrack_test` from the scripts in `da
 
 - **Database tests** (`database/tests/*.sql`): constraints, triggers, views, `check_budget()` and `transfer_money()`. You can also open any of these files in pgAdmin's Query Tool and run them; each passing check prints `PASS <rule>` and nothing is changed.
 - **API tests** (`backend/tests/api.test.js`): the tests start the PHP server on a free port and call every route over HTTP, including privacy checks where a second user tries to read or change the first user's data.
+- **Emailed codes** (`backend/tests/email-codes.test.js`): sign-up codes and password resets; emails go to a file, never to a real inbox.
 - **Two-session test** (`backend/tests/concurrency.test.js`): two database connections transfer money at the same moment; the second must wait and be refused (DB-13).
 
 The same tests run automatically on GitHub for every pull request (see the **Actions** tab).
@@ -229,8 +237,12 @@ All routes except `/api/auth/*` need the header `Authorization: Bearer <token>`.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| POST | `/api/auth/register` | Create an account `{ full_name, email, password }` |
-| POST | `/api/auth/login` | Log in `{ email, password }` → `{ token, user }`; after 5 wrong passwords in 10 minutes, `429` until the 10 minutes pass |
+| POST | `/api/auth/register` | Create an account `{ full_name, email, password }` and email a 6-digit code; no log-in yet |
+| POST | `/api/auth/verify-email` | Enter the sign-up code `{ email, code }` → `{ token, user }` |
+| POST | `/api/auth/resend-code` | Email a new sign-up code `{ email }`; once a minute, 5 an hour |
+| POST | `/api/auth/forgot-password` | Email a password reset code `{ email }`; the same answer whether or not the email has an account |
+| POST | `/api/auth/reset-password` | Set a new password `{ email, code, password }`; all older log-ins stop working |
+| POST | `/api/auth/login` | Log in `{ email, password }` → `{ token, user }`; after 5 wrong passwords in 10 minutes, `429` until the 10 minutes pass; `403` with `needs_verification` when the email isn't verified yet |
 | GET / POST | `/api/accounts` | List / add accounts |
 | PUT / DELETE | `/api/accounts/:id` | Edit / delete an account |
 | POST | `/api/accounts/transfer` | Move money `{ from_account, to_account, amount }` |
