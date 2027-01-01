@@ -43,10 +43,11 @@ database itself** (keys, constraints, triggers, views, functions and transaction
 
 ## Database design
 
-Six tables in third normal form (3NF). Each user owns their accounts, categories, budgets and goals; every
-transaction belongs to one account and one category.
+19 tables. The six main ones (`users`, `accounts`, `categories`, `transactions`, `budgets`, `savings_goals`) are in third
+normal form (3NF): each user owns their accounts, categories, budgets and goals, and every transaction belongs to one
+account and one category. The other 13 are for recurring transactions, committees, SMS import and logs.
 
-<p align="center"><img src="docs/diagrams/er-diagram.png" alt="ER diagram" width="560"></p>
+<p align="center"><img src="docs/diagrams/er-diagram.png" alt="ER diagram of the 19 tables" width="800"></p>
 
 **Advanced database features used:**
 
@@ -65,7 +66,7 @@ See [`database/`](database) for the SQL scripts and some queries to try.
 
 ## System flow
 
-<p align="center"><img src="docs/diagrams/flow-diagram.png" alt="Flow diagram" width="380"></p>
+<p align="center"><img src="docs/diagrams/flow-diagram.png" alt="Flow diagram" width="480"></p>
 
 ## Tech stack
 
@@ -75,10 +76,10 @@ See [`database/`](database) for the SQL scripts and some queries to try.
 | Database management | pgAdmin 4 |
 | Query language | SQL and PL/pgSQL |
 | Front end | HTML5, CSS3, JavaScript, Bootstrap 5 (grid, menus, pop-ups); charts drawn with plain HTML and CSS |
-| Back end | PHP 8 with PDO (`pdo_pgsql`), JWT login, bcrypt (`password_hash`) |
+| Back end | PHP 8 with PDO (`pdo_pgsql`), PHP session login (JWT for the Android app), bcrypt (`password_hash`) |
 
 A web browser cannot connect to PostgreSQL directly, so a small PHP API sits between the website and the
-database. This keeps the whole project in one language (JavaScript) and keeps the database password off the browser.
+database. This keeps the database password off the browser.
 
 ```
 Browser (HTML/CSS/JS + Bootstrap)  ──►  PHP 8 + PDO API  ──►  PostgreSQL (pgAdmin 4)
@@ -135,7 +136,7 @@ FinTrack/
 │   ├── js/committees.js       shared committee pieces: avatars, round bar, start and join pop-ups
 │   ├── assets/                logo, Shan the mascot, log-in animation (SVG)
 │   └── vendor/                Bootstrap (works offline)
-└── docs/                  proposal, diagrams, logo, screenshots
+└── docs/                  proposal, changes since the proposal, diagrams, logo, screenshots
 ```
 
 ## Getting started
@@ -295,7 +296,7 @@ On a phone the sidebar becomes a bottom tab bar with a big "+" for adding a tran
 | Testing and bug fixing | | | | | 🟦 | 🟦 |
 | Final report and presentation | | | | | | 🟦 |
 
-The full proposal is in [`docs/FinTrack_ADBMS_Lab_Proposal.pdf`](docs/FinTrack_ADBMS_Lab_Proposal.pdf).
+The full proposal is in [`docs/FinTrack_ADBMS_Lab_Proposal.pdf`](docs/FinTrack_ADBMS_Lab_Proposal.pdf). What is different now, and why, is in [`docs/changes-since-proposal.md`](docs/changes-since-proposal.md).
 
 ## Team
 

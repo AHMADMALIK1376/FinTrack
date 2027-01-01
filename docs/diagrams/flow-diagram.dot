@@ -1,0 +1,35 @@
+// FinTrack flow diagram.
+// Make the picture again: dot -Tpng -Gdpi=110 flow-diagram.dot -o flow-diagram.png
+digraph flow {
+  graph [fontname="Carlito", nodesep=0.5, ranksep=0.4, pad=0.1];
+  node [shape=box, style="rounded,filled", fillcolor="#EAF1FB", color="#2F5597", penwidth=1.5,
+        fontname="Carlito", fontsize=16, width=5, height=0.7];
+  edge [color="#2F5597", penwidth=1.5, fontname="Carlito", fontsize=13];
+
+  start [shape=ellipse, fillcolor="#DAE8D5", color="#4E7D3C", label="Start: user opens the FinTrack website or Android app"];
+  login [label="1. Sign up / Log in"];
+  valid [shape=diamond, style=filled, fillcolor="#FFF2CC", color="#BF9000", height=1, label="2. Login details valid?"];
+  error [fillcolor="#F8D7DA", color="#A52A2A", width=3, label="Show error message\n(after 5 wrong passwords:\nwait up to 10 minutes)"];
+  keep  [label="3. Stay logged in: PHP session (website)\nor login token (Android app)"];
+  dash  [label="4. Dashboard: due recurring transactions are added,\nthen balances, income vs. expense, charts, budget warnings"];
+  act   [label="5. Choose what to do: accounts and transfers, categories,\ntransactions, budgets and savings goals,\ncommittees (BC), SMS import, reports"];
+  sms   [fillcolor="#FDF6EE", color="#B45F06", width=3, label="Phone forwards payment SMS\nto the review inbox; nothing is\nadded until the user presses Add"];
+  api   [label="6. Page (JavaScript) calls the PHP API,\nwhich checks the login and uses PDO to reach PostgreSQL"];
+  db    [label="7. PostgreSQL checks the rules (constraints, triggers),\nupdates account balances and writes the audit log"];
+  show  [label="8. Page shows the result or a clear error message"];
+  more  [shape=diamond, style=filled, fillcolor="#FFF2CC", color="#BF9000", height=1, label="9. Do something else?"];
+  out   [label="10. Log out: the session or token is removed"];
+  end   [shape=ellipse, fillcolor="#DAE8D5", color="#4E7D3C", label="End"];
+
+  start -> login -> valid;
+  valid -> keep [label=" Yes"];
+  valid -> error [label="No"];
+  error -> login [constraint=false];
+  keep -> dash -> act -> api -> db -> show -> more;
+  sms -> act [constraint=false, color="#B45F06"];
+  more -> act [label=" Yes", constraint=false, tailport=e, headport=se];
+  more -> out [label=" No"];
+  out -> end;
+  { rank=same; valid; error }
+  { rank=same; act; sms }
+}
