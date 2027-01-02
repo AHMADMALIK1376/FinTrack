@@ -261,6 +261,47 @@ describe('accounts, transactions and transfers', () => {
     assert.strictEqual(tooMuch.status, 400);
     assert.match(tooMuch.body.error, /Not enough balance/);
   });
+
+  test('ACC-04 editing a transfer is refused and deleting one half removes both halves', async () => {
+    const u = await newUser('Transfer Guard');
+    const bank = (await call('POST', '/api/accounts', { token: u.token, body: { account_name: 'Bank', account_type: 'bank' } })).body.account_id;
+    await call('POST', '/api/transactions', { token: u.token, body: { account_id: u.cash, category_id: u.cat('Salary'), amount: 50000 } });
+    const tr = await call('POST', '/api/accounts/transfer', { token: u.token, body: { from_account: u.cash, to_account: bank, amount: 20000 } });
+    assert.strictEqual(tr.status, 200);
+
+    const txns = (await call('GET', '/api/transactions', { token: u.token })).body;
+    const halves = txns.filter((t) => t.category === 'Transfer');
+    assert.strictEqual(halves.length, 2);
+    assert.ok(halves[0].transfer_id && halves[0].transfer_id === halves[1].transfer_id, 'both halves share the same transfer_id');
+
+    const incoming = halves.find((t) => t.type === 'income');
+    const edit = await call('PUT', `/api/transactions/${incoming.transaction_id}`, {
+      token: u.token, body: { account_id: incoming.account_id, category_id: incoming.category_id, amount: 9999, txn_date: incoming.txn_date.slice(0, 10) },
+    });
+    assert.strictEqual(edit.status, 400);
+    assert.match(edit.body.error, /cannot be edited/i);
+
+    const getBalances = async () => Object.fromEntries((await call('GET', '/api/accounts', { token: u.token })).body.map((a) => [a.account_name, Number(a.balance)]));
+    assert.deepStrictEqual(await getBalances(), { Cash: 30000, Bank: 20000 });
+
+    const del = await call('DELETE', `/api/transactions/${incoming.transaction_id}`, { token: u.token });
+    assert.strictEqual(del.status, 204);
+    assert.strictEqual((await call('GET', '/api/transactions', { token: u.token })).body.filter((t) => t.category === 'Transfer').length, 0);
+    assert.deepStrictEqual(await getBalances(), { Cash: 50000, Bank: 0 });
+
+    // legacy unlinked transfer row (transfer_id IS NULL): both edit and delete are refused
+    const legacy = (await adminQuery(
+      `INSERT INTO transactions (account_id, category_id, amount, description, transfer_id)
+       VALUES ($1, $2, 1000, 'Old transfer', NULL) RETURNING transaction_id`,
+      [u.cash, incoming.category_id],
+    )).rows[0].transaction_id;
+    const legacyEdit = await call('PUT', `/api/transactions/${legacy}`, {
+      token: u.token, body: { account_id: u.cash, category_id: incoming.category_id, amount: 500, txn_date: incoming.txn_date.slice(0, 10) },
+    });
+    assert.strictEqual(legacyEdit.status, 400);
+    const legacyDel = await call('DELETE', `/api/transactions/${legacy}`, { token: u.token });
+    assert.strictEqual(legacyDel.status, 400);
+  });
 });
 
 describe('budgets, goals and the dashboard', () => {

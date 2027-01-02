@@ -61,14 +61,20 @@ $$ LANGUAGE sql STABLE;
 -- balance, so the account can never be overdrawn. The rows are always locked
 -- in account_id order, so two opposite transfers (A to B and B to A) cannot
 -- deadlock. See database/demo/two_sessions_transfer.sql.
+-- Both rows of a transfer share the same transfer_id, so editing or deleting
+-- one half can never throw off the total balance (ACC-04).
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS transfer_id UUID;
+CREATE INDEX IF NOT EXISTS idx_txn_transfer_id ON transactions (transfer_id) WHERE transfer_id IS NOT NULL;
+
 CREATE OR REPLACE PROCEDURE transfer_money(
     p_from_account INT, p_to_account INT, p_amount NUMERIC, p_note VARCHAR DEFAULT 'Transfer')
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_user    INT;
-    v_balance NUMERIC;
-    v_out     INT;
-    v_in      INT;
+    v_user        INT;
+    v_balance     NUMERIC;
+    v_out         INT;
+    v_in          INT;
+    v_transfer_id UUID := gen_random_uuid();
 BEGIN
     IF p_amount IS NULL OR p_amount <= 0 THEN
         RAISE EXCEPTION 'The transfer amount must be greater than zero';
@@ -99,8 +105,8 @@ BEGIN
     SELECT category_id INTO v_out FROM categories WHERE user_id = v_user AND name = 'Transfer' AND type = 'expense';
     SELECT category_id INTO v_in  FROM categories WHERE user_id = v_user AND name = 'Transfer' AND type = 'income';
 
-    INSERT INTO transactions (account_id, category_id, amount, description)
-    VALUES (p_from_account, v_out, p_amount, p_note),
-           (p_to_account,   v_in,  p_amount, p_note);
+    INSERT INTO transactions (account_id, category_id, amount, description, transfer_id)
+    VALUES (p_from_account, v_out, p_amount, p_note, v_transfer_id),
+           (p_to_account,   v_in,  p_amount, p_note, v_transfer_id);
 END;
 $$;
