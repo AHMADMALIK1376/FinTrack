@@ -156,7 +156,8 @@
   }
 
   function renderSummary(all, month) {
-    const inc = all.filter((t) => t.type === 'income'), exp = all.filter((t) => t.type === 'expense');
+    const inc = all.filter((t) => t.type === 'income' && t.category !== 'Transfer');
+    const exp = all.filter((t) => t.type === 'expense' && t.category !== 'Transfer');
     const sum = (a) => a.reduce((s, t) => s + Number(t.amount), 0);
     const income = sum(inc), expense = sum(exp), net = income - expense;
     const cards = [
