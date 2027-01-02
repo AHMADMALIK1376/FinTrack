@@ -13,6 +13,7 @@ SELECT a.user_id,
 FROM transactions t
 JOIN accounts   a ON a.account_id  = t.account_id
 JOIN categories c ON c.category_id = t.category_id
+WHERE c.name <> 'Transfer'
 GROUP BY a.user_id, DATE_TRUNC('month', t.txn_date);
 
 -- Total spent per expense category per month
@@ -24,7 +25,7 @@ SELECT c.user_id,
        SUM(t.amount)                            AS total_spent
 FROM transactions t
 JOIN categories c ON c.category_id = t.category_id
-WHERE c.type = 'expense'
+WHERE c.type = 'expense' AND c.name <> 'Transfer'
 GROUP BY c.user_id, c.category_id, c.name, DATE_TRUNC('month', t.txn_date);
 
 -- Budgets that are over the limit for a user in a given month (BUD-03).

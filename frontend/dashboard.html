@@ -150,7 +150,7 @@
     document.getElementById('accountsPill').innerHTML = `${icon('wallet', 14)}${accounts.length} account${accounts.length === 1 ? '' : 's'}`;
 
     // income card: change vs last month, entry count, top three sources, a small activity grid
-    const incomeTx = txns.filter((t) => t.type === 'income');
+    const incomeTx = txns.filter((t) => t.type === 'income' && t.category !== 'Transfer');
     const last = d.trend.find((t) => t.label === new Date(`${prevMonth(m)}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
     document.getElementById('income').innerHTML = moneyBig(income);
     const before = last ? Number(last.total_income) : 0;
