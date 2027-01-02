@@ -287,6 +287,26 @@ describe('budgets, goals and the dashboard', () => {
     assert.strictEqual(Number(d.budget_warnings[0].over_by), 2000);
   });
 
+  test('RPT-01 transfers between own accounts are not counted as income or expense', async () => {
+    const u = await newUser('Transfer Totals');
+    const month = new Date().toISOString().slice(0, 7);
+    const bank = (await call('POST', '/api/accounts', { token: u.token, body: { account_name: 'Bank', account_type: 'bank' } })).body.account_id;
+    await call('POST', '/api/transactions', { token: u.token, body: { account_id: u.cash, category_id: u.cat('Salary'), amount: 50000, txn_date: `${month}-02` } });
+    const tr = await call('POST', '/api/accounts/transfer', { token: u.token, body: { from_account: u.cash, to_account: bank, amount: 20000 } });
+    assert.strictEqual(tr.status, 200);
+
+    const accounts = (await call('GET', '/api/accounts', { token: u.token })).body;
+    assert.strictEqual(Number(accounts.find((a) => a.account_id === u.cash).balance), 30000);
+    assert.strictEqual(Number(accounts.find((a) => a.account_id === bank).balance), 20000);
+
+    const d = (await call('GET', `/api/reports/dashboard?month=${month}`, { token: u.token })).body;
+    assert.strictEqual(Number(d.total_income), 50000);
+    assert.strictEqual(Number(d.total_expense), 0);
+    assert.strictEqual(Number(d.net_saving), 50000);
+    assert.strictEqual(Number(d.total_balance), 50000);
+    assert.ok(!d.by_category.some((c) => c.category === 'Transfer'), 'Transfer must not appear in by_category');
+  });
+
   test('BUD-01 a budget can only be set on your own expense category, for a valid month', async () => {
     const u = await newUser('Budget Rules');
     const month = '2026-11';

@@ -59,6 +59,14 @@ BEGIN
     ASSERT (SELECT balance FROM accounts WHERE account_id = cash) = -7000, 'ACC-04 transfer must add money to the target';
     RAISE NOTICE 'PASS ACC-04 transfer moves money between accounts';
 
+    -- transfers must not count as income or expense in the report views
+    SELECT * INTO s FROM monthly_summary WHERE user_id = u1 AND month = m;
+    ASSERT s.total_income = 100000 AND s.total_expense = 42000 AND s.net_saving = 58000,
+           'RPT-01 transfers must not change monthly_summary totals';
+    ASSERT NOT EXISTS (SELECT 1 FROM category_spending WHERE user_id = u1 AND category = 'Transfer'),
+           'RPT-01 transfers must not appear in category_spending';
+    RAISE NOTICE 'PASS RPT-01 transfers are excluded from monthly_summary and category_spending';
+
     PERFORM pg_temp.expect_error(format('CALL transfer_money(%s, %s, 1000000)', bank, cash), 'P0001', 'ACC-04 transfer larger than the balance refused');
     ASSERT (SELECT balance FROM accounts WHERE account_id = bank) = 64001, 'ACC-04 a refused transfer must change nothing';
     RAISE NOTICE 'PASS ACC-04 a refused transfer changes nothing';
