@@ -38,7 +38,12 @@ BEGIN
 END
 $$;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM fintrack_app, fintrack_report;
+-- Only revoke on the core tables and views owned by 01 - 05, so re-running this script
+-- never wipes grants added by later scripts (08 - 13+).
+REVOKE ALL ON
+    users, accounts, categories, transactions, budgets, savings_goals, audit_log,
+    monthly_summary, category_spending
+    FROM fintrack_app, fintrack_report;
 GRANT USAGE ON SCHEMA public TO fintrack_app, fintrack_report;
 
 -- ---- fintrack_app: day-to-day data, no structure changes
