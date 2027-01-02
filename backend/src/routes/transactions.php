@@ -68,9 +68,29 @@ function transactions_create(array $user): void
     json_response($rows[0], 201);
 }
 
+/** Loads one transaction owned by the user, including whether it belongs to a transfer (SEC-01, ACC-04). */
+function find_own_transaction(int $userId, int $id): array
+{
+    $row = query_one(
+        'SELECT t.transaction_id, t.transfer_id, c.name AS category_name
+         FROM transactions t
+         JOIN accounts a   ON a.account_id = t.account_id
+         JOIN categories c ON c.category_id = t.category_id
+         WHERE t.transaction_id = ? AND a.user_id = ?',
+        [$id, $userId]);
+    if ($row === null) {
+        throw new ApiError(404, 'Transaction not found.');
+    }
+    return $row;
+}
+
 /** PUT /api/transactions/{id} */
 function transactions_update(array $user, int $id): void
 {
+    $existing = find_own_transaction($user['id'], $id);
+    if ($existing['transfer_id'] !== null || $existing['category_name'] === 'Transfer') {
+        throw new ApiError(400, 'Transfers cannot be edited. Delete the transfer and add a new one instead.');
+    }
     $body = request_body();
     require_own_account_and_category($user['id'], field($body, 'account_id'), field($body, 'category_id'));
     $rows = as_user($user['id'],
@@ -90,9 +110,19 @@ function transactions_update(array $user, int $id): void
 /** DELETE /api/transactions/{id} */
 function transactions_delete(array $user, int $id): void
 {
-    $count = execute_as_user($user['id'],
-        'DELETE FROM transactions t USING accounts a
-         WHERE t.transaction_id = ? AND a.account_id = t.account_id AND a.user_id = ?', [$id, $user['id']]);
+    $existing = find_own_transaction($user['id'], $id);
+    if ($existing['transfer_id'] !== null) {
+        $count = execute_as_user($user['id'],
+            'DELETE FROM transactions t USING accounts a
+             WHERE t.transfer_id = ? AND a.account_id = t.account_id AND a.user_id = ?',
+            [$existing['transfer_id'], $user['id']]);
+    } elseif ($existing['category_name'] === 'Transfer') {
+        throw new ApiError(400, 'This older transfer is not linked to its other half, so deleting one side is blocked to keep your total balance accurate.');
+    } else {
+        $count = execute_as_user($user['id'],
+            'DELETE FROM transactions t USING accounts a
+             WHERE t.transaction_id = ? AND a.account_id = t.account_id AND a.user_id = ?', [$id, $user['id']]);
+    }
     if ($count === 0) {
         throw new ApiError(404, 'Transaction not found.');
     }
